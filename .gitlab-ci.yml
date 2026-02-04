@@ -1,4 +1,5 @@
 stages:
+  - lint
   - provision
 
 image: debian:12-slim
@@ -25,14 +26,14 @@ before_script:
   - echo "$ANSIBLE_PROXMOX_SSH_PRIVATE_KEY" > "$HOME/.ssh/ansible_proxmox"
   - export ANSIBLE_PROXMOX_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/ansible_proxmox"
   - chmod 600 "$ANSIBLE_PROXMOX_SSH_PRIVATE_KEY_FILE"
-  
+
 
   # On importe les clés de la machine créer
   # D'abord la public...
   - echo "$K8S_PROXMOX_PUBLIC_KEY" > "$HOME/.ssh/k8s_proxmox.pub"
   - export K8S_PROXMOX_PUBLIC_KEY_FILE="$HOME/.ssh/k8s_proxmox.pub"
   - chmod 644 "$K8S_PROXMOX_PUBLIC_KEY_FILE"
-  
+
   # ensuite la privée
   - echo "$K8S_PROXMOX_PRIVATE_KEY" > "$HOME/.ssh/k8s_proxmox"
   - export K8S_PROXMOX_PRIVATE_KEY_FILE="$HOME/.ssh/k8s_proxmox"
@@ -55,9 +56,33 @@ before_script:
     K8S_PROXMOX_PRIVATE_KEY_FILE=$K8S_PROXMOX_PRIVATE_KEY_FILE
     K8S_API_PUBLIC_URL="https://${PROXMOX_HOST_IP}:${KUBERNETES_API_PORT}"
     EOF
-  
+
   # Génération de l'inventaire
   - envsubst < inventory/proxmox.template.yml > inventory/proxmox.yml
+
+lint:yaml:
+  stage: lint
+  image: python:3.11-slim
+  before_script:
+    - pip install --no-cache-dir yamllint ansible-lint
+  script:
+    - echo "🔍 Linting YAML files..."
+    - yamllint -d relaxed .gitlab-ci.yml argocd/ dev/ansible/
+    - echo "🔍 Linting Ansible files..."
+    - cd dev/ansible && ansible-lint playbooks/ roles/
+  allow_failure: true
+
+lint:terraform:
+  stage: lint
+  image: hashicorp/terraform:1.6
+  before_script:
+    - cd prod/terraform/environments/dev
+  script:
+    - echo "🔍 Validating Terraform configuration..."
+    - terraform init -backend=false
+    - terraform validate
+    - terraform fmt -check -recursive
+  allow_failure: true
 
 provision:
   stage: provision
@@ -71,5 +96,3 @@ provision:
     expire_in: "1 day"
     paths:
       - dev/ansible/inventory/proxmox.yml
-
-# YO
