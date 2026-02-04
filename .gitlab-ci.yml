@@ -67,9 +67,9 @@ lint:yaml:
     - pip install --no-cache-dir yamllint ansible-lint
   script:
     - echo "🔍 Linting YAML files..."
-    - yamllint -d relaxed .gitlab-ci.yml argocd/ dev/ansible/ || true
+    - yamllint -d relaxed .gitlab-ci.yml argocd/ dev/ansible/
     - echo "🔍 Linting Ansible files..."
-    - cd dev/ansible && ansible-lint playbooks/ roles/ || true
+    - cd dev/ansible && ansible-lint playbooks/ roles/
   allow_failure: true
 
 lint:terraform:
